@@ -1,17 +1,33 @@
 import { STUDIO_CONFIG } from "./config.js";
 
-// Thin wrapper around mcp.kuhul.dev/mcp for the Workflow Studio.
-// Phase 1: HTTP JSON-RPC calls to the hosted MCP gateway.
-// Phase 2: Local MCP server proxy (localhost:7620/proxy) — coming soon.
+// Routes:
+//   Local Express server available (port 7621) → use /api/* routes directly
+//   Otherwise → fall back to mcp.kuhul.dev/mcp
+const SERVER_BASE = "http://localhost:7621";
 
-async function call(method, params = {}) {
-  const res = await fetch(STUDIO_CONFIG.mcpUrl, {
+async function localGet(path) {
+  const res = await fetch(`${SERVER_BASE}${path}`, { signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`Studio server ${path} → HTTP ${res.status}`);
+  return res.json();
+}
+
+async function localPost(path, body) {
+  const res = await fetch(`${SERVER_BASE}${path}`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(STUDIO_CONFIG.apiToken ? { Authorization: `Bearer ${STUDIO_CONFIG.apiToken}` } : {}),
-    },
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`Studio server ${path} → HTTP ${res.status}`);
+  return res.json();
+}
+
+async function mcpCall(method, params = {}) {
+  const res = await fetch(`${SERVER_BASE}/api/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!res.ok) throw new Error(`MCP ${method} → HTTP ${res.status}`);
   const data = await res.json();
@@ -19,47 +35,80 @@ async function call(method, params = {}) {
   return data.result;
 }
 
-// ── Skill registry ────────────────────────────────────────────────────────
+// ── Skill registry (local Express server → /api/skills) ──────────────────
 
 export async function listSkills() {
-  return call("skills/list");
+  try { return localGet("/api/skills").then(d => d.skills || []); }
+  catch { return mcpCall("skills/list"); }
 }
 
 export async function getSkill(id) {
-  return call("skills/get", { id });
+  try { return localGet(`/api/skills/${id}`).then(d => d.skill); }
+  catch { return mcpCall("skills/get", { id }); }
 }
 
 export async function publishSkill(skill) {
-  return call("skills/publish", { skill });
+  return localPost("/api/skills", skill);
 }
 
-// ── Agent registry ────────────────────────────────────────────────────────
+export async function deleteSkill(id) {
+  const res = await fetch(`${SERVER_BASE}/api/skills/${id}`, { method: "DELETE" });
+  return res.json();
+}
+
+// ── Agent registry (local Express server → /api/agents) ──────────────────
 
 export async function listAgents() {
-  return call("agents/list");
+  try { return localGet("/api/agents").then(d => d.agents || []); }
+  catch { return mcpCall("agents/list"); }
+}
+
+export async function createAgent(agent) {
+  return localPost("/api/agents", agent);
 }
 
 export async function runAgent(agentId, input) {
-  return call("agents/run", { agentId, input });
+  return localPost(`/api/agents/${agentId}/run`, input);
 }
 
-// ── Bot catalog ───────────────────────────────────────────────────────────
+// ── Bot catalog (local Express server → /api/bots) ────────────────────────
 
 export async function listBots() {
-  return call("bots/list");
+  try { return localGet("/api/bots").then(d => d.bots || []); }
+  catch { return mcpCall("bots/list"); }
 }
 
-export async function installBot(botId) {
-  return call("bots/install", { botId });
+export async function createBot(bot) {
+  return localPost("/api/bots", bot);
 }
 
-// ── Daemon health ─────────────────────────────────────────────────────────
+export async function publishBot(botId) {
+  return localPost(`/api/bots/${botId}/publish`, {});
+}
+
+// ── Daemon health (via Express bridge → localhost:9032) ───────────────────
 
 export async function pingDaemon() {
   try {
-    const res = await fetch(`${STUDIO_CONFIG.daemonUrl}/health`, { signal: AbortSignal.timeout(2000) });
+    const res = await fetch(`${SERVER_BASE}/api/daemon/health`, { signal: AbortSignal.timeout(3000) });
     return res.ok ? "online" : "error";
   } catch {
-    return "offline";
+    // Fall back to direct daemon ping
+    try {
+      const r = await fetch(`${STUDIO_CONFIG.daemonUrl}/health`, { signal: AbortSignal.timeout(2000) });
+      return r.ok ? "online" : "error";
+    } catch {
+      return "offline";
+    }
   }
+}
+
+// ── Daemon chat (send a natural-language command to knumatic-daemon) ──────
+
+export async function chatDaemon(text) {
+  return localPost("/api/daemon", {
+    kind: "micronaut.request.v1",
+    op: "chat.generate",
+    payload: { raw: text, flat: { prompt: text } },
+  });
 }
