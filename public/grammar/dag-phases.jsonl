@@ -1,0 +1,19 @@
+{"@class":{"name":"PHASE","subtypes":["Pop","Wo","Yax","Sek","Chen","Xul"],"domain":"semantic_graph","note":"K'UHUL lifecycle phases as nodes in the graph — labels on evaluation stages, not control flow"}}
+{"@term":{"name":"Pop","is_a":"PHASE","role":"pattern_recognition","governs":"@pattern","optional":false}}
+{"@term":{"name":"Wo","is_a":"PHASE","role":"binding","governs":"math.parse | bind inputs | @select lookup","optional":false}}
+{"@term":{"name":"Yax","is_a":"PHASE","role":"candidate_admission","governs":"math.derive | parse equation | @select join","optional":true,"note":"skippable when @class admits directly from Wo to Sek"}}
+{"@term":{"name":"Sek","is_a":"PHASE","role":"computation","governs":"math.evaluate | math.solve | @for + inner @select","optional":false}}
+{"@term":{"name":"Chen","is_a":"PHASE","role":"render_gate","governs":"@assert gate → @text render","optional":false,"note":"@assert is the gate; @text is the render; both belong to Chen"}}
+{"@term":{"name":"Xul","is_a":"PHASE","role":"history_accumulation","governs":"@accumulate","optional":false}}
+{"@precedes":{"subject":"Pop","object":"Wo","weight":0.1,"layer":"bigram"}}
+{"@precedes":{"subject":"Wo","object":"Yax","weight":0.2,"layer":"trigram","note":"transition to optional phase — slightly higher cost reflects the branch"}}
+{"@precedes":{"subject":"Wo","object":"Sek","weight":0.3,"layer":"trigram","condition":"Yax optional and @class admits directly","note":"shortcut path — higher cost than mandatory transitions because it skips a gate"}}
+{"@precedes":{"subject":"Yax","object":"Sek","weight":0.1,"layer":"bigram"}}
+{"@precedes":{"subject":"Sek","object":"Chen","weight":0.1,"layer":"bigram"}}
+{"@precedes":{"subject":"Chen","object":"Xul","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"Pop","object":"PHASE","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"Wo","object":"PHASE","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"Yax","object":"PHASE","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"Sek","object":"PHASE","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"Chen","object":"PHASE","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"Xul","object":"PHASE","weight":0.1,"layer":"bigram"}}

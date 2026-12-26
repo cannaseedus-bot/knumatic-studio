@@ -1,0 +1,9 @@
+{"@class":{"name":"ENTITY","subtypes":["PERSON","PLACE","OBJECT"],"domain":"semantic_graph","weight":0.1,"layer":"bigram","note":"directly perceivable; recognition requires naming only"}}
+{"@class":{"name":"EVENT","subtypes":["ACTION","STATE_CHANGE"],"domain":"semantic_graph","weight":0.3,"layer":"trigram","note":"requires temporal/causal framing to classify"}}
+{"@class":{"name":"TIME","subtypes":["POINT","INTERVAL"],"domain":"semantic_graph","weight":0.2,"layer":"trigram","note":"temporal anchor; more abstract than ENTITY but more concrete than EVENT"}}
+{"@class":{"name":"QUALITY","subtypes":["ATTRIBUTE","QUANTITY"],"domain":"semantic_graph","weight":0.3,"layer":"trigram","note":"requires comparative or attributive framing"}}
+{"@term":{"name":"alice","is_a":"PERSON","domain":"semantic_graph","weight":0.1,"layer":"bigram","note":"proper noun; directly named, unambiguous"}}
+{"@term":{"name":"rabbit_hole","is_a":"PLACE","domain":"semantic_graph","weight":0.3,"layer":"trigram","note":"compound noun; scene-specific — requires story context to locate"}}
+{"@term":{"name":"falling","is_a":"ACTION","domain":"semantic_graph","weight":0.2,"layer":"trigram","note":"common action verb; recognisable without deep context"}}
+{"@term":{"name":"landing","is_a":"STATE_CHANGE","domain":"semantic_graph","weight":0.5,"layer":"semantic_gram","note":"result state — requires the prior falling event to exist before this node is meaningful"}}
+{"@term":{"name":"curious","is_a":"ATTRIBUTE","domain":"semantic_graph","weight":0.2,"layer":"trigram","note":"common adjective; attributive framing needed but widely understood"}}

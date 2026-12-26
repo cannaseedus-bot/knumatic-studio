@@ -1,0 +1,6 @@
+{"@is_a":{"subject":"alice","object":"PERSON","weight":0.1,"layer":"bigram"}}
+{"@lives_in":{"subject":"alice","object":"rabbit_hole","weight":0.3,"layer":"trigram"}}
+{"@performs":{"subject":"alice","object":"falling","weight":0.3,"layer":"trigram"}}
+{"@has_attribute":{"subject":"alice","object":"curious","weight":0.2,"layer":"trigram"}}
+{"@causes":{"subject":"falling","object":"rabbit_hole","weight":0.7,"layer":"semantic_gram"}}
+{"@before":{"subject":"falling","object":"landing","weight":0.5,"layer":"semantic_gram"}}

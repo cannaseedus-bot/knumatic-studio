@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, Bot, CheckCircle2, Code2, Cpu, Download,
-  ExternalLink, Github, Layers, Loader2, MessageSquare,
+  ExternalLink, Github, GitBranch, Layers, Loader2, MessageSquare,
   Plus, RefreshCw, Send, Terminal, Trash2, Wifi, X, Zap,
 } from "lucide-react";
 import { STUDIO_CONFIG } from "../config.js";
@@ -10,16 +10,30 @@ import {
   listAgents, listBots, listSkills, pingDaemon, publishBot, publishSkill,
 } from "../mcp-client.js";
 
-const TABS = ["agents", "skills", "bots", "daemon", "settings"];
-const PHASES = ["Pop", "Wo", "Yax", "Sek", "Chen", "Xul"];
-const PHASE_DESC = {
-  Pop: "Observe — initial state, listen only",
-  Wo: "Gather — collect evidence",
-  Yax: "Propose — queue a key proposal",
-  Sek: "Apply — execute the proposal",
-  Chen: "Verify — confirm the result",
-  Xul: "Commit — close and persist",
+const TABS = ["agents", "skills", "bots", "workflows", "daemon", "settings"];
+const PHASES = ["Pop", "Wo", "Yax", "Sek", "Ch'en", "Xul"];
+const PHASE_META = {
+  Pop:   { pulse: "Pulse",   color: "text-purple-400",  ring: "border-purple-500/40",  bg: "bg-purple-500/10" },
+  Wo:    { pulse: "Rise",    color: "text-blue-400",    ring: "border-blue-500/40",    bg: "bg-blue-500/10"   },
+  Yax:   { pulse: "Shift",   color: "text-cyan-400",    ring: "border-cyan-500/40",    bg: "bg-cyan-500/10"   },
+  Sek:   { pulse: "Warp",    color: "text-violet-400",  ring: "border-violet-500/40",  bg: "bg-violet-500/10" },
+  "Ch'en": { pulse: "Lock",  color: "text-amber-400",   ring: "border-amber-500/40",   bg: "bg-amber-500/10"  },
+  Xul:   { pulse: "Resolve", color: "text-emerald-400", ring: "border-emerald-500/40", bg: "bg-emerald-500/10"},
 };
+const PHASE_DESC = {
+  Pop:   "Pulse — classification entry, pattern recognition",
+  Wo:    "Rise — setup binding, expectation anchoring",
+  Yax:   "Shift — derivation and crystallization",
+  Sek:   "Warp — analogy collapse, frame closure",
+  "Ch'en": "Lock — evidence verification, assertion gate",
+  Xul:   "Resolve — emission and output generation",
+};
+
+const DEFAULT_WORKFLOWS = [
+  { id: "c6-full",    name: "C6 Phase Chain",    phases: ["Pop","Wo","Yax","Sek","Ch'en","Xul"], description: "Full six-phase semantic runtime.",           builtin: true },
+  { id: "evidence",   name: "Evidence Loop",      phases: ["Pop","Yax","Ch'en","Xul"],            description: "Accumulate → verify → emit.",                builtin: true },
+  { id: "analogy",    name: "Analogy Collapse",   phases: ["Wo","Yax","Sek","Xul"],               description: "Setup → crystallize → collapse → resolve.",  builtin: true },
+];
 
 // ── Shared UI ─────────────────────────────────────────────────────────────
 
@@ -133,6 +147,11 @@ export default function Studio() {
   const [agents, setAgents] = useState(null);
   const [skills, setSkills] = useState(null);
   const [bots,   setBots]   = useState(null);
+  const [workflows, setWorkflows] = useState(DEFAULT_WORKFLOWS);
+
+  // Workflow create
+  const [showWfForm,  setShowWfForm]  = useState(false);
+  const [wfDraft,     setWfDraft]     = useState({ name: "", description: "", phases: "Pop, Wo, Yax, Sek, Ch'en, Xul" });
 
   // Create form state
   const [showAgentForm, setShowAgentForm] = useState(false);
@@ -446,6 +465,92 @@ export default function Studio() {
                 </ItemCard>
               ))
             )}
+          </div>
+        )}
+
+        {/* ── Workflows tab ───────────────────────────────────────────── */}
+        {tab === "workflows" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <GitBranch className="h-5 w-5 text-violet-400" /> Workflows
+                <span className="ml-1 text-sm font-normal text-gray-600">({workflows.length})</span>
+              </h2>
+              <button onClick={() => setShowWfForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600/80 px-3 py-1.5 text-xs font-bold text-white hover:bg-violet-600 transition-colors">
+                <Plus className="h-3.5 w-3.5" /> New workflow
+              </button>
+            </div>
+
+            {showWfForm && (
+              <FormPanel title="New workflow" color="border-violet-900/50" onCancel={() => setShowWfForm(false)}
+                onSubmit={() => {
+                  const phases = wfDraft.phases.split(",").map((p) => p.trim()).filter(Boolean);
+                  const id = wfDraft.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now();
+                  setWorkflows((prev) => [...prev, { id, name: wfDraft.name, description: wfDraft.description, phases, builtin: false }]);
+                  setShowWfForm(false);
+                  setWfDraft({ name: "", description: "", phases: "Pop, Wo, Yax, Sek, Ch'en, Xul" });
+                }} saving={false} error="">
+                <Field label="Name" id="wf-name" value={wfDraft.name} onChange={(v) => setWfDraft((d) => ({ ...d, name: v }))} placeholder="Evidence Loop" required />
+                <Field label="Description" id="wf-desc" value={wfDraft.description} onChange={(v) => setWfDraft((d) => ({ ...d, description: v }))} placeholder="Pop → Yax → Ch'en → Xul accumulation" />
+                <Field label="Phase chain (comma-separated)" id="wf-phases" value={wfDraft.phases} onChange={(v) => setWfDraft((d) => ({ ...d, phases: v }))} placeholder="Pop, Yax, Ch'en, Xul" />
+              </FormPanel>
+            )}
+
+            <div className="space-y-3">
+              {workflows.map((wf) => (
+                <div key={wf.id} className="rounded-xl border border-violet-900/30 bg-[#111120] p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold text-white">{wf.name}</p>
+                        {wf.builtin && (
+                          <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-300">Built-in</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5">{wf.description}</p>
+                    </div>
+                    {!wf.builtin && (
+                      <button onClick={() => setWorkflows((p) => p.filter((w) => w.id !== wf.id))}
+                        className="shrink-0 text-gray-600 hover:text-red-400 transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {wf.phases.map((phase, i) => {
+                      const m = PHASE_META[phase] || PHASE_META["Pop"];
+                      return (
+                        <React.Fragment key={phase + i}>
+                          <span className={`inline-flex items-center gap-1 rounded-lg border ${m.ring} ${m.bg} px-2.5 py-1 text-xs font-bold ${m.color}`}>
+                            {phase}
+                            <span className="opacity-60 text-[10px]">{m.pulse}</span>
+                          </span>
+                          {i < wf.phases.length - 1 && <ArrowRight className="h-3 w-3 text-gray-600" />}
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Phase reference */}
+            <div className="rounded-2xl border border-purple-900/20 bg-[#0d0d14] p-5 space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-600">C6 Phase Reference</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {PHASES.map((p) => {
+                  const m = PHASE_META[p];
+                  return (
+                    <div key={p} className={`rounded-xl border ${m.ring} ${m.bg} p-3`}>
+                      <div className={`text-sm font-bold ${m.color}`}>{p}</div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 mt-0.5">{m.pulse}</div>
+                      <p className="text-[10px] text-gray-600 mt-1 leading-relaxed">{PHASE_DESC[p]?.split("—")[1]?.trim()}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
 

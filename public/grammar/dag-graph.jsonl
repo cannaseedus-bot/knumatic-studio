@@ -1,0 +1,26 @@
+{"@domain":{"id":"semantic_graph","predicates":["is_a","lives_in","performs","causes","before","has_attribute"],"allow":["@select","@uniq","@for","@accumulate","@assert","@if"],"cycle_bound":"finite_array_only","note":"no unbounded WHILE — arrays from @select/@accumulate/literal are the bound; infinite loops are a spec error","convergence":"@assert over graph.converged tool call","status":"candidate","tools_status":"graph.converged declared_not_implemented","phase_map":{"Pop":"@pattern","Wo":"bind + @select lookup","Yax":"join @select","Sek":"@for + inner @select","Chen_gate":"@assert","Chen_render":"@text","Xul":"@accumulate"},"claim":"the relational store is the graph; @select is traversal; @accumulate is history; @assert is convergence — no new engine"}}
+{"@category":{"@pattern":"WHAT IS * DOING","weight":0.5,"layer":"semantic_gram","note":"two-predicate join: @performs + @is_a ACTION — both must match; Yax join step is the expensive traversal","@template":[
+  {"@phase":"Wo","@set":{"var":"entity","value":{"@star":1}}},
+  {"@phase":"Yax","@select":[
+    {"@performs":{"subject":{"@get":{"var":"entity"}},"object":"?action"}},
+    {"@is_a":{"subject":"?action","object":"ACTION"}}
+  ],"return":"?action","bind":"action"},
+  {"@assert":{"@uniq":{"@get":{"var":"action"}}}},
+  {"@get":{"var":"entity"}},{"@text":" is doing: "},{"@get":{"var":"action"}},
+  {"@accumulate":{"domain":"semantic_graph","pattern":"WHAT IS * DOING","entity":{"@get":{"var":"entity"}},"action":{"@get":{"var":"action"}}}}
+]}}
+{"@category":{"@pattern":"WHERE IS *","weight":0.3,"layer":"trigram","note":"single-predicate @select over @lives_in; one traversal step, one @assert — simplest template in this domain","@template":[
+  {"@phase":"Wo","@select":{"@lives_in":{"subject":{"@star":1},"object":"?place"},"return":"?place","bind":"place"}},
+  {"@assert":{"@uniq":{"@get":{"var":"place"}}}},
+  {"@star":1},{"@text":" is in: "},{"@get":{"var":"place"}},
+  {"@accumulate":{"domain":"semantic_graph","pattern":"WHERE IS *","subject":{"@star":1},"place":{"@get":{"var":"place"}}}}
+]}}
+{"@category":{"@pattern":"REFINE * UNTIL *","weight":0.7,"layer":"semantic_gram","note":"@for loop over @accumulate buffer with per-step @assert; DAG cycle pattern — cost grows with iterations but is bounded by finite_array_only","@template":[
+  {"@phase":"Wo","@set":{"var":"state","value":{"@star":1}}},
+  {"@phase":"Wo","@set":{"var":"condition","value":{"@star":2}}},
+  {"@phase":"Sek","@for":{"var":"step","in":{"@accumulate":{"input":{"@get":{"var":"state"}},"op":"concat:,","init":""}},"do":[
+    {"@assert":{"@uniq":{"@is_a":{"subject":{"@get":{"var":"step"}},"object":"STATE_CHANGE"}}}},
+    {"@get":{"var":"step"}}
+  ]}},
+  {"@accumulate":{"domain":"semantic_graph","pattern":"REFINE * UNTIL *","state":{"@get":{"var":"state"}},"condition":{"@get":{"var":"condition"}}}}
+]}}
