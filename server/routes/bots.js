@@ -3,6 +3,20 @@ import express from "express";
 const router = express.Router();
 const registry = new Map();
 
+// ── Phase bots seeded at startup ──────────────────────────────────────────
+const PHASE_BOTS = [
+  { id: "phase-pop",  name: "Pop",   phase: "Pop",  pulse: "Pulse",  description: "Classification entry — pattern recognition and category assignment.", source: "builtin" },
+  { id: "phase-wo",   name: "Wo",    phase: "Wo",   pulse: "Rise",   description: "Setup binding — expectation establishment and context anchoring.", source: "builtin" },
+  { id: "phase-yax",  name: "Yax",   phase: "Yax",  pulse: "Shift",  description: "Derivation and crystallization — analogical structure extraction.", source: "builtin" },
+  { id: "phase-sek",  name: "Sek",   phase: "Sek",  pulse: "Warp",   description: "Analogy collapse — incongruity resolution and frame closure.", source: "builtin" },
+  { id: "phase-chen", name: "Ch'en", phase: "Ch'en",pulse: "Lock",   description: "Evidence verification — assertion gate and state confirmation.", source: "builtin" },
+  { id: "phase-xul",  name: "Xul",   phase: "Xul",  pulse: "Resolve",description: "Emission and output — final resolve and response generation.", source: "builtin" },
+];
+
+for (const bot of PHASE_BOTS) {
+  registry.set(bot.id, { ...bot, created_at: Date.now() });
+}
+
 router.get("/", (_req, res) => {
   res.json({ bots: [...registry.values()] });
 });
