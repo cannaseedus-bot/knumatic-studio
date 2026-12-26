@@ -7,10 +7,9 @@ import botsRouter from "./routes/bots.js";
 import { mcpProxy } from "./mcp-proxy.js";
 import { daemonBridge } from "./daemon-bridge.js";
 
-const PORT = process.env.SERVER_PORT || 7621;
+const BASE_PORT = Number(process.env.SERVER_PORT) || 7621;
 
 const app = express();
-app.use(cors({ origin: ["http://localhost:7620", "http://127.0.0.1:7620"] }));
 app.use(express.json());
 
 // ── Health ────────────────────────────────────────────────────────────────
@@ -30,6 +29,14 @@ app.use("/api/skills",  skillsRouter);
 app.use("/api/agents",  agentsRouter);
 app.use("/api/bots",    botsRouter);
 
+// Accept requests from any port Vite may have bumped to (7620-7625)
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || /^http:\/\/(localhost|127\.0\.0\.1):(762[0-9])$/.test(origin)) return cb(null, true);
+    cb(new Error("Not allowed by CORS"));
+  },
+}));
+
 // ── MCP proxy — forwards browser calls to mcp.kuhul.dev/mcp ──────────────
 app.post("/api/mcp",    mcpProxy);
 app.post("/api/mcp/*",  mcpProxy);
@@ -46,8 +53,23 @@ app.get("/api/daemon/health", async (_req, res) => {
   }
 });
 
-createServer(app).listen(PORT, () => {
-  console.log(`KNUMATIC Studio server: http://localhost:${PORT}`);
-  console.log(`  Daemon:  http://localhost:${process.env.DAEMON_PORT || 9032}`);
-  console.log(`  MCP:     ${process.env.MCP_URL || "https://mcp.kuhul.dev/mcp"}`);
-});
+function listen(port) {
+  const server = createServer(app);
+  server.once("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.warn(`  Port ${port} in use — trying ${port + 1}`);
+      server.close();
+      listen(port + 1);
+    } else {
+      console.error("Server error:", err.message);
+      process.exit(1);
+    }
+  });
+  server.listen(port, () => {
+    console.log(`KNUMATIC Studio server: http://localhost:${port}`);
+    console.log(`  Daemon:  http://localhost:${process.env.DAEMON_PORT || 9032}`);
+    console.log(`  MCP:     ${process.env.MCP_URL || "https://mcp.kuhul.dev/mcp"}`);
+    console.log(`  CORS:    localhost:7620-7629 allowed`);
+  });
+}
+listen(BASE_PORT);
