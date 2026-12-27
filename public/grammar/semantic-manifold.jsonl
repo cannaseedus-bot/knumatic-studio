@@ -1,0 +1,53 @@
+{"@domain":{"id":"graph","version":"1","tools":["graph.shortest_path","graph.entropy","graph.neighbors"],"allow":["graph.*"],"weight_default":1.0,"path_cost":"sum","entropy_threshold_default":0.3,"weight_regimes":{"bigram":0.1,"trigram":0.3,"semantic_gram":0.7,"coarse_gram":"domain_policy"},"tools_status":"graph.shortest_path + graph.entropy + graph.neighbors declared_not_implemented","claim":"the manifold is a domain; edge weights are semantic distances; geodesic = shortest weighted path (Dijkstra); entropy = Shannon ambiguity over candidate paths; curvature is a property of the embedding tool that assigns weights — not a grammar concept","dropped":["Riemann/Ricci/scalar curvature tensors","nonlinear Klein-Gordon field equation","soliton nodes","geodesic differential equation d²x/dλ²","layer manifold types (Euclidean/Riemannian/hyperbolic/Finsler)","semantic pressure sigmoid"],"status":"candidate"}}
+{"@class":{"name":"LOCATION","subtypes":["FINANCIAL_LOCATION","NATURAL_LOCATION","DOMESTIC_LOCATION"],"domain":"graph","weight":0.1,"layer":"bigram","note":"directly perceivable spatial category; recognising something is a location requires pointing — disambiguation happens at the term level, not the class level"}}
+{"@class":{"name":"CONCEPT","subtypes":["FINANCIAL_CONCEPT","NATURAL_CONCEPT"],"domain":"graph","weight":0.3,"layer":"trigram","note":"abstract category; requires semantic framing to classify"}}
+{"@class":{"name":"PERSON","subtypes":["AGENT"],"domain":"graph","weight":0.1,"layer":"bigram","note":"directly identifiable via naming"}}
+{"@class":{"name":"PATH","subtypes":[],"domain":"graph","weight":0.5,"layer":"semantic_gram","note":"computed object — only exists as output of graph.shortest_path; recognition cost equals traversal cost"}}
+{"@term":{"name":"bank_financial","is_a":"FINANCIAL_LOCATION","domain":"graph","weight":0.5,"layer":"semantic_gram","note":"polysemous; cannot be identified without financial context — recognition cost matches @is_a edge weight"}}
+{"@term":{"name":"bank_river","is_a":"NATURAL_LOCATION","domain":"graph","weight":0.5,"layer":"semantic_gram","note":"polysemous; cannot be identified without natural/water context — recognition cost matches @is_a edge weight"}}
+{"@term":{"name":"house","is_a":"DOMESTIC_LOCATION","domain":"graph","weight":0.1,"layer":"bigram","note":"common unambiguous word; zero disambiguation required"}}
+{"@term":{"name":"hospital","is_a":"DOMESTIC_LOCATION","domain":"graph","weight":0.2,"layer":"trigram","note":"institutional concept; slightly more context than house but still direct"}}
+{"@term":{"name":"money","is_a":"FINANCIAL_CONCEPT","domain":"graph","weight":0.1,"layer":"bigram","note":"common unambiguous concept"}}
+{"@term":{"name":"water","is_a":"NATURAL_CONCEPT","domain":"graph","weight":0.1,"layer":"bigram","note":"common natural concept"}}
+{"@term":{"name":"river","is_a":"NATURAL_CONCEPT","domain":"graph","weight":0.1,"layer":"bigram","note":"common natural concept"}}
+{"@term":{"name":"he","is_a":"AGENT","domain":"graph","weight":0.1,"layer":"bigram","note":"pronoun; direct reference, zero disambiguation"}}
+{"@is_a":{"subject":"bank_financial","object":"LOCATION","weight":0.5,"layer":"semantic_gram"}}
+{"@is_a":{"subject":"bank_river","object":"LOCATION","weight":0.5,"layer":"semantic_gram"}}
+{"@is_a":{"subject":"house","object":"LOCATION","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"hospital","object":"LOCATION","weight":0.2,"layer":"trigram"}}
+{"@is_a":{"subject":"money","object":"CONCEPT","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"water","object":"CONCEPT","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"river","object":"CONCEPT","weight":0.1,"layer":"bigram"}}
+{"@causes":{"subject":"money","object":"bank_financial","weight":0.2,"layer":"trigram","note":"context clue: financial context resolves bank toward bank_financial"}}
+{"@causes":{"subject":"water","object":"bank_river","weight":0.2,"layer":"trigram","note":"context clue: water/river context resolves bank toward bank_river"}}
+{"@causes":{"subject":"river","object":"bank_river","weight":0.1,"layer":"bigram"}}
+{"@related_to":{"subject":"he","object":"AGENT","weight":0.1,"layer":"bigram"}}
+{"@category":{"@pattern":"GO TO THE *","weight":0.7,"layer":"semantic_gram","note":"full disambiguation pipeline: @select LOCATION candidates → graph.shortest_path → graph.entropy → @if/@else gate; exercises every phase and both output paths","@template":[
+  {"@phase":"Pop","@set":{"var":"target","value":{"@star":1}}},
+  {"@phase":"Wo","@set":{"var":"candidates","value":{"@select":{"@is_a":{"subject":"?x","object":"LOCATION"},"return":"?x"}}}},
+  {"@phase":"Yax","@set":{"var":"paths","value":{"@invoke":{"tool":"graph.shortest_path","args":{"from":"he","to":{"@get":{"var":"target"}},"candidates":{"@get":{"var":"candidates"}}}}}}},
+  {"@phase":"Sek","@set":{"var":"entropy","value":{"@invoke":{"tool":"graph.entropy","args":{"paths":{"@get":{"var":"paths"}}}}}}},
+  {"@phase":"Chen","@if":{"var":"entropy","op":"<=","threshold":0.3},
+    "@then":[{"@text":"Resolved: "},{"@get":{"var":"paths"}}],
+    "@else":[{"@text":"Ambiguous — which "},{"@get":{"var":"target"}},{"@text":"? ("},{"@invoke":{"tool":"graph.neighbors","args":{"term":{"@get":{"var":"target"}}}}},{"@text":")"}]},
+  {"@phase":"Xul","@accumulate":{"query":{"@star":1},"candidates":{"@get":{"var":"candidates"}},"entropy":{"@get":{"var":"entropy"}},"resolved":{"@if":{"var":"entropy","op":"<=","threshold":0.3},"@then":true,"@else":false}}}
+]}}
+{"@category":{"@pattern":"SHORTEST PATH FROM * TO *","weight":0.3,"layer":"trigram","note":"explicit geodesic query: one graph.shortest_path call + plain @assert on existence; most transparent template — no entropy step, no branching","@template":[
+  {"@phase":"Wo","@set":{"var":"from","value":{"@star":1}}},
+  {"@phase":"Wo","@set":{"var":"to","value":{"@star":2}}},
+  {"@phase":"Sek","@set":{"var":"result","value":{"@invoke":{"tool":"graph.shortest_path","args":{"from":{"@get":{"var":"from"}},"to":{"@get":{"var":"to"}}}}}}},
+  {"@phase":"Chen","@assert":{"var":"result","op":"exists","note":"graph.shortest_path must return a path"}},
+  {"@phase":"Chen","@text":"Path: "},{"@get":{"var":"result"}},
+  {"@phase":"Xul","@accumulate":{"from":{"@get":{"var":"from"}},"to":{"@get":{"var":"to"}},"cost":{"@get":{"var":"result.cost"}}}}
+]}}
+{"@category":{"@pattern":"HOW CERTAIN IS *","weight":0.5,"layer":"semantic_gram","note":"entropy probe: graph.shortest_path → graph.entropy → nested @if (three output branches: entropy=0, <=0.3, >0.3); heavier than SHORTEST PATH, lighter than GO TO THE *","@template":[
+  {"@phase":"Wo","@set":{"var":"term","value":{"@star":1}}},
+  {"@phase":"Yax","@set":{"var":"paths","value":{"@invoke":{"tool":"graph.shortest_path","args":{"from":{"@get":{"var":"term"}},"to":"LOCATION"}}}}},
+  {"@phase":"Sek","@set":{"var":"entropy","value":{"@invoke":{"tool":"graph.entropy","args":{"paths":{"@get":{"var":"paths"}}}}}}},
+  {"@phase":"Chen","@if":{"var":"entropy","op":"<=","threshold":0.0},
+    "@then":[{"@text":"Fully resolved (entropy 0)"}],
+    "@else":[{"@if":{"var":"entropy","op":"<=","threshold":0.3},
+      "@then":[{"@text":"Low ambiguity (entropy "},{"@get":{"var":"entropy"}},{"@text":")"}],
+      "@else":[{"@text":"High ambiguity (entropy "},{"@get":{"var":"entropy"}},{"@text":") — disambiguation needed"}]}]},
+  {"@phase":"Xul","@accumulate":{"term":{"@get":{"var":"term"}},"entropy":{"@get":{"var":"entropy"}}}}
+]}}

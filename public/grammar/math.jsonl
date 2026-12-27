@@ -1,0 +1,76 @@
+{"@domain":{"id":"math","version":"1","triple_theorem":"Problem = ⟨M,J,K⟩: M=@ast(math.parse), J=@term/@class registry, K=@invoke+@assert","tools":["math.parse","math.derive","math.integrate","math.solve","math.evaluate","math.assert"],"allow":["math.*"],"status":"candidate","tools_status":"declared_not_implemented","phase_map":{"Pop":"@pattern","Wo":"math.parse / bind inputs","Yax":"candidate admit / derive / parse equation","Sek":"math.evaluate | math.solve","Chen_gate":"@assert","Chen_render":"@text","Xul":"@accumulate"}}}
+{"@term":{"name":"apples","domain":"math","unit":"count","type":"nonnegative_integer","weight":0.1,"layer":"bigram","note":"concrete countable object; no mathematical transformation needed to recognise"}}
+{"@term":{"name":"percentage","domain":"math","unit":"dimensionless","type":"real","weight":0.2,"layer":"trigram","note":"requires ratio/proportion understanding; one step beyond a plain noun"}}
+{"@term":{"name":"rate","domain":"math","unit":"speed","type":"positive_real","weight":0.3,"layer":"trigram","note":"ratio of distance to time; requires dimensional thinking to identify"}}
+{"@term":{"name":"distance","domain":"math","unit":"length","type":"positive_real","weight":0.1,"layer":"bigram","note":"directly measurable physical quantity"}}
+{"@term":{"name":"time","domain":"math","unit":"duration","type":"positive_real","weight":0.1,"layer":"bigram","note":"directly measurable; ubiquitous"}}
+{"@term":{"name":"variable","domain":"math","unit":"symbolic","type":"symbolic","weight":0.5,"layer":"semantic_gram","note":"symbolic placeholder; requires algebraic literacy — x stands for an unknown, not a thing"}}
+{"@term":{"name":"coefficient","domain":"math","unit":"dimensionless","type":"real","weight":0.5,"layer":"semantic_gram","note":"requires understanding of symbolic multiplication and polynomial structure"}}
+{"@class":{"name":"ownership_sequence","expression":"(initial - sold) + bought","governs":"HAS * SELLS * BUYS *","domain":"nonnegative_integer","weight":0.2,"layer":"trigram","note":"arithmetic; three concrete quantities, one subtraction and one addition — no abstract transformation"}}
+{"@class":{"name":"percentage_problem","expression":"(pct / 100) * base","governs":"WHAT IS * PERCENT OF *","domain":"real","weight":0.3,"layer":"trigram","note":"ratio thinking required; (pct/100)*base is one conceptual step beyond plain arithmetic"}}
+{"@class":{"name":"rate_distance_time","expression":"relative_rate = rate_a + rate_b","governs":"IF * GOING * AND * GOING *","domain":"positive_real","weight":0.5,"layer":"semantic_gram","note":"relative motion framing required; must compose two rates into one — dimensional + physical reasoning"}}
+{"@class":{"name":"polynomial_derivative","expression":"d/dx(axⁿ) = n·axⁿ⁻¹","governs":"DERIVATIVE OF * AT X = *","domain":"real","weight":0.7,"layer":"semantic_gram","note":"calculus-level; symbolic differentiation via math.derive — deepest reasoning in this domain"}}
+{"@class":{"name":"linear_equation","expression":"ax + b = c → x = (c - b) / a","governs":"SOLVE FOR * : * = *","domain":"real","weight":0.5,"layer":"semantic_gram","note":"algebraic manipulation required; rearranging symbolic expression to isolate variable"}}
+{"@is_a":{"subject":"apples","object":"ownership_sequence","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"percentage","object":"percentage_problem","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"rate","object":"rate_distance_time","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"distance","object":"rate_distance_time","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"time","object":"rate_distance_time","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"variable","object":"polynomial_derivative","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"variable","object":"linear_equation","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"coefficient","object":"polynomial_derivative","weight":0.1,"layer":"bigram"}}
+{"@is_a":{"subject":"coefficient","object":"linear_equation","weight":0.1,"layer":"bigram"}}
+{"@requires":{"subject":"ownership_sequence","object":"apples","weight":0.3,"layer":"trigram","note":"count input; math.parse binds the three quantities"}}
+{"@requires":{"subject":"percentage_problem","object":"percentage","weight":0.3,"layer":"trigram","note":"pct input to (pct/100)*base"}}
+{"@requires":{"subject":"rate_distance_time","object":"rate","weight":0.3,"layer":"trigram","note":"two rate inputs; math.parse binds r1 and r2"}}
+{"@requires":{"subject":"rate_distance_time","object":"time","weight":0.3,"layer":"trigram"}}
+{"@requires":{"subject":"polynomial_derivative","object":"variable","weight":0.3,"layer":"trigram","note":"symbolic variable x passed to math.derive"}}
+{"@requires":{"subject":"polynomial_derivative","object":"coefficient","weight":0.3,"layer":"trigram","note":"coefficient a in ax^n"}}
+{"@requires":{"subject":"linear_equation","object":"variable","weight":0.3,"layer":"trigram","note":"the solve-for symbol passed to math.solve"}}
+{"@requires":{"subject":"linear_equation","object":"coefficient","weight":0.3,"layer":"trigram","note":"a and b in ax + b = c"}}
+{"@produces":{"subject":"ownership_sequence","object":"apples","weight":0.7,"layer":"semantic_gram","note":"result is a nonneg integer count — same domain as input; full Wo→Sek traversal required"}}
+{"@produces":{"subject":"percentage_problem","object":"percentage","weight":0.7,"layer":"semantic_gram","note":"result is a real number in percentage domain"}}
+{"@produces":{"subject":"rate_distance_time","object":"rate","weight":0.7,"layer":"semantic_gram","note":"result is relative approach rate; same domain as inputs but requires addition step"}}
+{"@produces":{"subject":"polynomial_derivative","object":"coefficient","weight":0.7,"layer":"semantic_gram","note":"derivative evaluation yields a real — same domain as coefficient; requires Yax math.derive step"}}
+{"@produces":{"subject":"linear_equation","object":"variable","weight":0.7,"layer":"semantic_gram","note":"result is the variable's solved value; requires Yax math.parse + Sek math.solve"}}
+{"@category":{"@pattern":"HAS * SELLS * BUYS *","@class":"ownership_sequence","weight":0.2,"layer":"trigram","note":"Wo→Sek arithmetic shortcut; math.parse binds three counts, math.evaluate computes (initial-sold)+bought; no Yax","@template":[
+  {"@phase":"Wo","@set":{"var":"expr","value":{"@invoke":{"tool":"math.parse","args":{"pattern":"has \\1 sells \\2 buys \\3","n1":{"@star":1},"n2":{"@star":2},"n3":{"@star":3}}}}}},
+  {"@phase":"Sek","@set":{"var":"result","value":{"@invoke":{"tool":"math.evaluate","args":{"expr":{"@get":{"var":"expr"}}}}}}},
+  {"@assert":{"@invoke":{"tool":"math.assert","args":{"result":{"@get":{"var":"result"}},"unit":"apples","domain":"nonnegative_integer"}}}},
+  {"@text":"Result: "},{"@get":{"var":"result"}},
+  {"@accumulate":{"domain":"math","pattern":"HAS * SELLS * BUYS *","ast":{"@get":{"var":"expr"}},"result":{"@get":{"var":"result"}}}}
+]}}
+{"@category":{"@pattern":"WHAT IS * PERCENT OF *","@class":"percentage_problem","weight":0.3,"layer":"trigram","note":"Wo→Sek arithmetic shortcut; math.parse builds (pct/100)*base, math.evaluate computes result; ratio framing required but no Yax","@template":[
+  {"@phase":"Wo","@set":{"var":"expr","value":{"@invoke":{"tool":"math.parse","args":{"pattern":"(\\1 / 100) * \\2","pct":{"@star":1},"base":{"@star":2}}}}}},
+  {"@phase":"Sek","@set":{"var":"result","value":{"@invoke":{"tool":"math.evaluate","args":{"expr":{"@get":{"var":"expr"}}}}}}},
+  {"@assert":{"@invoke":{"tool":"math.assert","args":{"result":{"@get":{"var":"result"}},"domain":"real"}}}},
+  {"@star":1},{"@text":" percent of "},{"@star":2},{"@text":" = "},{"@get":{"var":"result"}},
+  {"@accumulate":{"domain":"math","pattern":"WHAT IS * PERCENT OF *","ast":{"@get":{"var":"expr"}},"result":{"@get":{"var":"result"}}}}
+]}}
+{"@category":{"@pattern":"IF * GOING * AND * GOING *","@class":"rate_distance_time","weight":0.5,"layer":"semantic_gram","note":"Wo×2→Yax→Sek; two rate bindings at Wo, rate composition via math.parse at Yax, math.evaluate at Sek; dimensional + physical reasoning required","@template":[
+  {"@phase":"Wo","@set":{"var":"r1","value":{"@star":2}}},
+  {"@phase":"Wo","@set":{"var":"r2","value":{"@star":4}}},
+  {"@phase":"Yax","@set":{"var":"expr","value":{"@invoke":{"tool":"math.parse","args":{"pattern":"relative_rate = \\1 + \\2","r1":{"@get":{"var":"r1"}},"r2":{"@get":{"var":"r2"}}}}}}},
+  {"@phase":"Sek","@set":{"var":"result","value":{"@invoke":{"tool":"math.evaluate","args":{"expr":{"@get":{"var":"expr"}}}}}}},
+  {"@assert":{"@invoke":{"tool":"math.assert","args":{"result":{"@get":{"var":"result"}},"domain":"positive_real"}}}},
+  {"@text":"Relative approach rate: "},{"@get":{"var":"result"}},
+  {"@accumulate":{"domain":"math","pattern":"IF * GOING * AND * GOING *","ast":{"@get":{"var":"expr"}},"result":{"@get":{"var":"result"}}}}
+]}}
+{"@category":{"@pattern":"DERIVATIVE OF * AT X = *","@class":"polynomial_derivative","weight":0.7,"layer":"semantic_gram","note":"Wo→Yax→Sek; math.derive at Yax is the most expensive tool call in this domain (symbolic differentiation); math.evaluate at a point at Sek","@template":[
+  {"@phase":"Wo","@set":{"var":"expr","value":{"@star":1}}},
+  {"@phase":"Yax","@set":{"var":"d","value":{"@invoke":{"tool":"math.derive","args":{"expr":{"@get":{"var":"expr"}},"var":"x"}}}}},
+  {"@phase":"Sek","@set":{"var":"v","value":{"@invoke":{"tool":"math.evaluate","args":{"expr":{"@get":{"var":"d"}},"at":{"@star":2}}}}}},
+  {"@assert":{"@invoke":{"tool":"math.assert","args":{"result":{"@get":{"var":"v"}},"domain":"real"}}}},
+  {"@text":"Derivative of "},{"@star":1},{"@text":" at x="},{"@star":2},{"@text":" = "},{"@get":{"var":"v"}},
+  {"@accumulate":{"domain":"math","pattern":"DERIVATIVE OF * AT X = *","derivative":{"@get":{"var":"d"}},"result":{"@get":{"var":"v"}}}}
+]}}
+{"@category":{"@pattern":"SOLVE FOR * : * = *","@class":"linear_equation","weight":0.5,"layer":"semantic_gram","note":"Wo×3→Yax→Sek; three-part bind at Wo, equation math.parse at Yax, math.solve (algebraic rearrangement) at Sek","@template":[
+  {"@phase":"Wo","@set":{"var":"var","value":{"@star":1}}},
+  {"@phase":"Wo","@set":{"var":"lhs","value":{"@star":2}}},
+  {"@phase":"Wo","@set":{"var":"rhs","value":{"@star":3}}},
+  {"@phase":"Yax","@set":{"var":"ast","value":{"@invoke":{"tool":"math.parse","args":{"pattern":"\\1 = \\2","lhs":{"@get":{"var":"lhs"}},"rhs":{"@get":{"var":"rhs"}},"solve_for":{"@get":{"var":"var"}}}}}}},
+  {"@phase":"Sek","@set":{"var":"result","value":{"@invoke":{"tool":"math.solve","args":{"ast":{"@get":{"var":"ast"}},"var":{"@get":{"var":"var"}}}}}}},
+  {"@assert":{"@invoke":{"tool":"math.assert","args":{"result":{"@get":{"var":"result"}},"domain":"real"}}}},
+  {"@get":{"var":"var"}},{"@text":" = "},{"@get":{"var":"result"}},
+  {"@accumulate":{"domain":"math","pattern":"SOLVE FOR * : * = *","ast":{"@get":{"var":"ast"}},"var":{"@get":{"var":"var"}},"result":{"@get":{"var":"result"}}}}
+]}}

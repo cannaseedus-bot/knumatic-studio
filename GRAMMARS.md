@@ -257,24 +257,152 @@ A `long_jump` pair fires its detection pattern in one phase and emits its effect
 
 ---
 
-## 7 · Loading grammars onto the canvas
+## 7 · MCP tool registry (`mcp-tools.jsonl`)
 
-1. Open the **JsonML DAG** panel from the left toolbar (Network icon).
-2. Choose a grammar from the list (Nodes / Edges / Graph / Phases).
-3. Click **Load** to append nodes to the canvas, or **Replace** to clear and replace.
-4. The parser runs client-side — no network call beyond the JSONL fetch.
-5. Phase grammars auto-layout in the C6 wheel; other grammars use a hierarchical class→term layout.
+### `@tool` — MCP API endpoint
 
-After loading, nodes are fully interactive: drag to reposition, double-click to inspect metadata, hover the right-edge port and drag to another node to open the route picker and create a typed edge.
+```json
+{ "@tool": {
+    "id":    "ccc4_train",
+    "label": "CCC4 Train",
+    "route": "POST /api/ccc4/train",
+    "kind":  "ccc4",
+    "phase": "Sek",
+    "input": { "samples": "array", "epochs": "int" },
+    "output": { "checkpoint": "string" },
+    "note":  "Supervised training run for the CCC4 classifier"
+} }
+```
+
+| Field | Purpose |
+|---|---|
+| `id` | Stable identifier matching the route table in `tools.gml` |
+| `route` | HTTP method + path for the local MCP host |
+| `kind` | Tool family: `ccc4`, `vector`, `scorer`, `compiler`, `scxq2`, `gpu`, `llm` |
+| `phase` | SAB fold phase where this tool binds in the execution graph |
+| `input` / `output` | Type signature (informational — not enforced by parser) |
+
+The DAG loader creates `mcp` type canvas nodes from `@tool` records, laid out in a grid grouped by `kind`.
+
+### Tool families
+
+| Kind | Routes | Purpose |
+|---|---|---|
+| `ccc4` | `/api/ccc4/train` · `/api/ccc4/infer` | CCC4 classifier training + inference |
+| `vector` | `/api/vector/lane` · `/api/vector/plan` · `/api/vector/chen-plan` · `/api/vector/store-write` | 768-D vector routing, search, Xul persistence |
+| `scorer` | `/api/scorer/rank` · `/api/scorer/semantic-pressure` | Candidate ranking + entropy gate |
+| `compiler` | `/api/gml/validate` · `/api/model/quantize` · `/api/vector/npy-to-gguf` | GML schema check, quantization, NPY→GGUF |
+| `scxq2` | `/api/scxq2/{compile,decompile,roundtrip}` | SCXQ2 expert bytecode pipeline |
+| `gpu` | `/api/gpu/scxq2-selftest` | D3D11 compute parity selftest |
+| `llm` | `/api/gemma/bridge/request` | Gemma3 inference bridge |
 
 ---
 
-## 8 · canvas.gml
+## 8 · AIML rule nodes (`aiml-rules.jsonl`)
 
-`canvas.gml` at the project root is the GML schema for the canvas workspace itself. It documents:
+### `@aiml` — AIML category as a canvas node
 
-- The 9 node kind types (`agent`, `skill`, `bot`, `workflow`, `@class`, `@term`, `phase`, `@domain`, `@category`) with their `xcfe_phase`, `uri_scheme`, and sandbox lifecycle
-- All 20 edge route types from `routes.jsonl` mapped as typed edges
-- The K'UHUL C6 phase wheel topology with arc weights
+```json
+{ "@aiml": {
+    "id":       "pop-b1",
+    "phase":    "Pop",
+    "pattern":  "WHAT OPS DOES POP FIRE",
+    "template": "Pop phase fires 13 ops in order: gramRead → manifest_lookup → …",
+    "ops":      ["gramRead", "manifest_lookup", "lexical_activate_candidates"],
+    "note":     "Op inventory — full chain for Pop phase"
+} }
+```
 
-This file is authoritative reference for the canvas topology — it is not loaded at runtime but is the source of truth for the route picker and canvas.gml topology design.
+The AIML records are drawn from the real phase grammar files (`pop.aiml`, `wo.aiml`, `sek.aiml`, `chen.aiml`, `xul.aiml`). Each record maps to one `aiml` type canvas node showing the pattern as the node title and the template text in the footer.
+
+Loaded via the **MML / AIML** toolbar panel → AIML tab.
+
+---
+
+## 9 · Research loop (`research-loop.jsonl`)
+
+Multi-source research bot grammar. Key contracts:
+
+| Contract | Purpose |
+|---|---|
+| `@source-contract` | Three source endpoints: grammar `:9040`, corpus `:8789`, gemma3 `:17882` |
+| `@embed-rank-contract` | `embeddinggemma:latest` at port 11434, 768-D vectors, cosine threshold 0.72 |
+| `@sub-question-contract` | Decomposes compound queries into sub-questions |
+| `@polish-contract` | Gemma3 polish pass for thin or uncertain answers |
+| `@thin-response-contract` | Auto-triggers `researchBot()` when reply < 80 chars or matches uncertainty phrases |
+
+---
+
+## 10 · Storyboard / SVG3D (`storyboard.jsonl`)
+
+Camera directive grammar for storyboard frame sequencing.
+
+| Contract | Key fields |
+|---|---|
+| `@camera-contract` | Actions: `cut / focus / pan / zoom / reset / advance / back / reel`; target: `.lattice` SVG; duration 600ms |
+| `@storyboard-contract` | Panel types: `svg-panel / comic-panel / shader-panel / overlay / history-list`; layouts: `1×1, 1×2, 2×1, 2×2, 3×1` |
+| `@scene-beat-contract` | `@phase` annotation: assigns each beat to a C6 fold phase |
+
+`svg3d` frame nodes are added from the **MML / AIML** toolbar panel → Frame tab. Connecting `svg3d` nodes with edges creates a camera story sequence.
+
+---
+
+## 11 · Example test suites
+
+| File | Domain | Records | Coverage |
+|---|---|---|---|
+| `graph-examples.jsonl` | graph disambiguation | ex-01..12 | shortest_path, entropy gate, context collapse |
+| `math-examples.jsonl` | math evaluation | mt-p-01..mt-s-04 | parse/evaluate/derive/solve — all branches |
+| `manifold-examples.jsonl` | semantic manifold | ex-01..12 | GO TO THE *, HOW CERTAIN IS *, SHORTEST PATH FROM |
+
+Schema: `knumatic.grammar.example.v1`. Each record includes `input`, `expected`, `eval_formula`, and `note`. The DAG loader creates `term` nodes from these (grouped by `domain`), making examples browsable on the canvas.
+
+---
+
+## 12 · tools.gml
+
+`tools.gml` at the project root is the GML schema for the MCP tool layer. It documents:
+
+- The 6 SAB fold nodes (`Pop/Wo/Yax/Sek/Chen/Xul`) with `execution_policy: host_authorized`
+- 18 tool nodes grouped by kind (ccc4, vector, scorer, compiler, scxq2, gpu, llm)
+- SAB C6 fold cycle edges with `xcfe_legal` gate + `host_authorized` dispatch
+- Tool → SAB fold phase binding edges showing which phase each tool feeds into
+
+This file is the source of truth for the tool layer topology; it is not loaded at runtime.
+
+---
+
+## 13 · Loading grammars onto the canvas
+
+1. Open the **JsonML DAG** panel from the left toolbar (Network icon).
+2. Choose a grammar from the extended list (now 12 entries: Nodes / Edges / Graph / Phases / Math / Manifold / Research Loop / Storyboard / Graph Examples / Math Examples / MCP Tools / AIML Rules).
+3. Click **Load** to append nodes to the canvas, or **Replace** to clear and replace.
+4. The parser runs client-side — no network call beyond the JSONL fetch.
+5. Layout is grammar-aware: phase grammars → C6 wheel; tool grammars → kind grid; AIML grammars → phase columns; others → class→term hierarchy.
+
+After loading, nodes are fully interactive: drag to reposition, double-click to inspect metadata, hover the right-edge port and drag to another node to open the route picker and create a typed edge.
+
+Specialized node types:
+
+| Grammar | Node type | Icon | Color |
+|---|---|---|---|
+| `mcp-tools.jsonl` | `mcp` | Server | indigo |
+| `aiml-rules.jsonl` | `aiml` | MessageCircle | sky |
+| `storyboard.jsonl` → Frame tab | `svg3d` | Film | rose |
+| Research panel / right-click | `research` | Search | teal |
+| MML/AIML → Gravity tab | `gravity` | Atom | purple (glow + physics) |
+
+---
+
+## 14 · canvas.gml and tools.gml
+
+`canvas.gml` documents the original 9 canvas node kinds, 20 edge route types, and K'UHUL C6 phase wheel topology.
+
+`tools.gml` documents the MCP tool layer:
+
+- 6 SAB fold nodes (`Pop/Wo/Yax/Sek/Chen/Xul`) with `execution_policy: host_authorized`
+- 18 tool nodes grouped by kind (ccc4, vector, scorer, compiler, scxq2, gpu, llm)
+- SAB C6 fold cycle edges (`xcfe_legal` gate + `host_authorized` dispatch)
+- Tool → SAB fold phase binding edges
+
+Neither GML file is loaded at runtime — both serve as topology references.

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, Bot, CheckCircle2, Cpu, ExternalLink, Github, GitBranch,
-  Layers, Loader2, MessageSquare, Network, Plus, RefreshCw, Send,
-  Settings, Shield, Trash2, Wifi, X, Zap,
+  ArrowRight, Bot, Calculator, CheckCircle2, Cpu, ExternalLink, Film,
+  Github, GitBranch, Layers, Loader2, MessageCircle, MessageSquare,
+  Network, Plus, RefreshCw, Search, Send, Server, Settings, Shield,
+  Trash2, Wifi, X, Zap,
 } from "lucide-react";
 import WorkspaceCanvas from "../components/WorkspaceCanvas.jsx";
 import { STUDIO_CONFIG } from "../config.js";
@@ -29,19 +30,36 @@ const GML_ROUTES = [
   { id: "tool://math/assert",         kind: "math",    method: "POST",   label: "math.assert" },
   { id: "tool://ts/diagnostics",      kind: "ts",      method: "GET",    label: "ts.diagnostics" },
   { id: "tool://ts/rename",           kind: "ts",      method: "POST",   label: "ts.rename" },
-  { id: "runner://replay",            kind: "runner",  method: "POST",   label: "runner.replay" },
-  { id: "runner://proposals",         kind: "runner",  method: "LIST",   label: "runner.proposals" },
+  { id: "runner://replay",            kind: "runner",   method: "POST",   label: "runner.replay"      },
+  { id: "runner://proposals",        kind: "runner",   method: "LIST",   label: "runner.proposals"   },
+  { id: "mcp://ccc4/train",          kind: "ccc4",     method: "POST",   label: "ccc4.train"         },
+  { id: "mcp://ccc4/infer",          kind: "ccc4",     method: "POST",   label: "ccc4.infer"         },
+  { id: "mcp://vector/lane",         kind: "vector",   method: "POST",   label: "vector.lane"        },
+  { id: "mcp://vector/plan",         kind: "vector",   method: "POST",   label: "vector.plan"        },
+  { id: "mcp://scorer/rank",         kind: "scorer",   method: "POST",   label: "scorer.rank"        },
+  { id: "mcp://scorer/pressure",     kind: "scorer",   method: "POST",   label: "semantic.pressure"  },
+  { id: "mcp://scxq2/compile",       kind: "scxq2",    method: "POST",   label: "scxq2.compile"      },
+  { id: "mcp://scxq2/roundtrip",     kind: "scxq2",    method: "POST",   label: "scxq2.roundtrip"    },
+  { id: "mcp://gml/validate",        kind: "compiler", method: "POST",   label: "gml.validate"       },
+  { id: "mcp://model/quantize",      kind: "compiler", method: "POST",   label: "llama.quantize"     },
+  { id: "mcp://gpu/scxq2-selftest",  kind: "gpu",      method: "POST",   label: "gpu.selftest"       },
 ];
 
 const KIND_COLORS = {
-  graph:  "text-indigo-400 bg-indigo-500/10 border-indigo-500/30",
-  phase:  "text-cyan-400   bg-cyan-500/10   border-cyan-500/30",
-  fs:     "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
-  llm:    "text-violet-400 bg-violet-500/10 border-violet-500/30",
-  math:   "text-amber-400  bg-amber-500/10  border-amber-500/30",
-  ts:     "text-blue-400   bg-blue-500/10   border-blue-500/30",
-  gemma2: "text-pink-400   bg-pink-500/10   border-pink-500/30",
-  runner: "text-rose-400   bg-rose-500/10   border-rose-500/30",
+  graph:    "text-indigo-400  bg-indigo-500/10  border-indigo-500/30",
+  phase:    "text-cyan-400    bg-cyan-500/10    border-cyan-500/30",
+  fs:       "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+  llm:      "text-violet-400  bg-violet-500/10  border-violet-500/30",
+  math:     "text-amber-400   bg-amber-500/10   border-amber-500/30",
+  ts:       "text-blue-400    bg-blue-500/10    border-blue-500/30",
+  gemma2:   "text-pink-400    bg-pink-500/10    border-pink-500/30",
+  runner:   "text-rose-400    bg-rose-500/10    border-rose-500/30",
+  ccc4:     "text-orange-400  bg-orange-500/10  border-orange-500/30",
+  vector:   "text-sky-400     bg-sky-500/10     border-sky-500/30",
+  scorer:   "text-teal-400    bg-teal-500/10    border-teal-500/30",
+  compiler: "text-gray-400    bg-gray-500/10    border-gray-500/30",
+  scxq2:    "text-purple-400  bg-purple-500/10  border-purple-500/30",
+  gpu:      "text-red-400     bg-red-500/10     border-red-500/30",
 };
 import {
   chatDaemon, createAgent, createBot, deleteSkill,
@@ -72,6 +90,9 @@ const TOOLBAR_ITEMS = [
   { id: "bots",      icon: Cpu,           label: "Bots",      color: "text-emerald-400", hoverBg: "hover:bg-emerald-500/10" },
   { id: "workflows", icon: GitBranch,     label: "Workflows", color: "text-purple-400",  hoverBg: "hover:bg-purple-500/10"  },
   { id: "dag",       icon: Network,       label: "JsonML DAG",color: "text-amber-400",   hoverBg: "hover:bg-amber-500/10"   },
+  { id: "research",  icon: Search,        label: "Research",  color: "text-teal-400",    hoverBg: "hover:bg-teal-500/10"    },
+  { id: "mcp_tools", icon: Server,        label: "MCP Tools", color: "text-indigo-400",  hoverBg: "hover:bg-indigo-500/10"  },
+  { id: "mml_aiml",  icon: Calculator,    label: "MML/AIML",  color: "text-amber-400",   hoverBg: "hover:bg-amber-500/10"   },
   { id: "daemon",    icon: MessageSquare, label: "Daemon",    color: "text-blue-400",    hoverBg: "hover:bg-blue-500/10"    },
 ];
 
@@ -514,6 +535,242 @@ function DaemonPanel({ daemonStatus }) {
   );
 }
 
+function ResearchPanel({ onAddNode }) {
+  const [tools, setTools] = useState(null);
+  const [err, setErr]     = useState(null);
+
+  useEffect(() => {
+    fetch("/grammar/research-loop.jsonl")
+      .then((r) => r.text())
+      .then((text) => {
+        const rows = text.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+        const contracts = rows.filter((r) => r["@source-contract"] || r["@embed-rank-contract"] || r["@thin-response-contract"]);
+        setTools(contracts);
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+
+  const contractLabel = (obj) => {
+    if (obj["@source-contract"])      return "@source-contract";
+    if (obj["@embed-rank-contract"])  return "@embed-rank-contract";
+    if (obj["@thin-response-contract"]) return "@thin-response-contract";
+    return Object.keys(obj)[0] || "contract";
+  };
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <div className="space-y-1">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600">Research Loop Grammar</p>
+        <p className="text-[10px] text-gray-700">Multi-source retrieval: grammar :9040 · corpus :8789 · gemma3 :17882</p>
+      </div>
+      {err && <p className="rounded-lg bg-red-500/10 px-2 py-1.5 text-[10px] text-red-300">{err}</p>}
+      {tools ? (
+        <div className="space-y-2">
+          {tools.map((t, i) => (
+            <div key={i} className="rounded-xl border border-teal-900/20 bg-black/20 p-3 space-y-1">
+              <p className="font-mono text-[10px] font-bold text-teal-400">{contractLabel(t)}</p>
+              <p className="text-[9px] text-gray-700 leading-relaxed">
+                {JSON.stringify(Object.values(t)[0]).slice(0, 120)}…
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-gray-700" /></div>
+      )}
+      <div className="border-t border-purple-900/20 pt-3 space-y-1.5">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600">Add to canvas</p>
+        <button
+          onClick={() => onAddNode({ type: "research", name: "Research Bot", phase: "Wo" })}
+          className="flex w-full items-center gap-2 rounded-xl border border-teal-500/30 bg-teal-500/8 px-3 py-2 text-xs text-teal-400 hover:bg-teal-500/15 transition-colors"
+        >
+          <Search className="h-3.5 w-3.5" /> Research node
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function McpToolsPanel({ onAddNode }) {
+  const [tools, setTools] = useState(null);
+  const [err, setErr]     = useState(null);
+
+  useEffect(() => {
+    fetch("/grammar/mcp-tools.jsonl")
+      .then((r) => r.text())
+      .then((text) => {
+        const rows = text.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+        setTools(rows.filter((r) => r["@tool"]).map((r) => r["@tool"]));
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-gray-600">
+          {tools ? `${tools.length} tools` : "Loading…"}
+        </span>
+      </div>
+      {err && <p className="rounded-lg bg-red-500/10 px-2 py-1.5 text-[10px] text-red-300">{err}</p>}
+      {tools ? (
+        <div className="space-y-2">
+          {tools.map((t) => {
+            const cls = KIND_COLORS[t.kind] || "text-gray-400 bg-gray-500/10 border-gray-500/30";
+            return (
+              <div key={t.id} className="rounded-xl border border-indigo-900/20 bg-black/20 p-3 space-y-2">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-white">{t.label}</p>
+                      <span className={`inline-flex rounded px-1 py-0.5 text-[9px] font-bold border ${cls}`}>{t.kind}</span>
+                    </div>
+                    <p className="font-mono text-[9px] text-indigo-400/70 mt-0.5">{t.route}</p>
+                    {t.note && <p className="text-[9px] text-gray-700 mt-0.5 truncate">{t.note}</p>}
+                  </div>
+                </div>
+                <button
+                  onClick={() => onAddNode({ type: "mcp", id: t.id, name: t.label, phase: t.phase || "Sek", meta: t })}
+                  className="flex w-full items-center justify-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/8 py-1 text-[10px] font-bold text-indigo-400 hover:bg-indigo-500/15 transition-colors"
+                >
+                  <Plus className="h-3 w-3" /> Add to canvas
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-gray-700" /></div>
+      )}
+    </div>
+  );
+}
+
+function MmlAimlPanel({ onAddNode }) {
+  const [aimlRules, setAimlRules] = useState(null);
+  const [tab, setTab] = useState("aiml");
+  const [frameIdx, setFrameIdx] = useState(1);
+  const [err, setErr] = useState(null);
+
+  useEffect(() => {
+    fetch("/grammar/aiml-rules.jsonl")
+      .then((r) => r.text())
+      .then((text) => {
+        const rows = text.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+        setAimlRules(rows.filter((r) => r["@aiml"]).map((r) => r["@aiml"]));
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+
+  const PHASE_COLORS = {
+    Pop: "text-purple-400", Wo: "text-blue-400", Yax: "text-cyan-400",
+    Sek: "text-violet-400", Chen: "text-amber-400", Xul: "text-emerald-400",
+  };
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      {/* Tab switcher */}
+      <div className="flex rounded-lg border border-purple-900/30 overflow-hidden">
+        {["aiml", "svg3d", "gravity"].map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`flex-1 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              tab === t ? "bg-purple-500/15 text-purple-300" : "text-gray-600 hover:text-gray-400"
+            }`}
+          >
+            {t === "aiml" ? "AIML" : t === "svg3d" ? "Frame" : "Gravity"}
+          </button>
+        ))}
+      </div>
+
+      {/* AIML tab */}
+      {tab === "aiml" && (
+        <>
+          {err && <p className="rounded-lg bg-red-500/10 px-2 py-1.5 text-[10px] text-red-300">{err}</p>}
+          {aimlRules ? (
+            <div className="space-y-2">
+              {aimlRules.map((r) => (
+                <div key={r.id} className="rounded-xl border border-sky-900/20 bg-black/20 p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10px] font-bold ${PHASE_COLORS[r.phase] || "text-gray-400"}`}>{r.phase}</span>
+                    <span className="text-gray-700">·</span>
+                    <p className="font-mono text-[10px] text-sky-300 truncate">{r.pattern}</p>
+                  </div>
+                  <p className="text-[9px] text-gray-700 line-clamp-2">{r.template?.slice(0, 90)}…</p>
+                  <button
+                    onClick={() => onAddNode({ type: "aiml", name: r.pattern, phase: r.phase, meta: r })}
+                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/8 py-1 text-[10px] font-bold text-sky-400 hover:bg-sky-500/15 transition-colors"
+                  >
+                    <Plus className="h-3 w-3" /> Add rule node
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-gray-700" /></div>
+          )}
+        </>
+      )}
+
+      {/* SVG3D / Storyboard frame tab */}
+      {tab === "svg3d" && (
+        <div className="space-y-3">
+          <p className="text-[10px] text-gray-600 leading-relaxed">
+            SVG3D frame nodes represent storyboard beats. Connect them in sequence to define a camera story.
+            Camera ops: cut / focus / pan / zoom / reel.
+          </p>
+          <div className="rounded-xl border border-rose-900/20 bg-black/20 p-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Frame index</label>
+              <input
+                type="number" min="1" max="99" value={frameIdx}
+                onChange={(e) => setFrameIdx(Math.max(1, parseInt(e.target.value) || 1))}
+                className="w-14 rounded border border-rose-900/30 bg-black/40 px-2 py-1 text-xs text-white text-center focus:outline-none"
+              />
+            </div>
+            <button
+              onClick={() => onAddNode({ type: "svg3d", name: `Frame ${frameIdx}`, phase: "Pop", frameIndex: frameIdx })}
+              className="flex w-full items-center justify-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/8 py-1.5 text-[10px] font-bold text-rose-400 hover:bg-rose-500/15 transition-colors"
+            >
+              <Film className="h-3 w-3" /> Add frame node
+            </button>
+          </div>
+          <div className="rounded-xl border border-purple-900/20 bg-black/20 p-3 space-y-1">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600">Camera grammar</p>
+            <p className="font-mono text-[9px] text-gray-600 leading-relaxed">
+              {"@camera-contract:\n  actions: cut | focus | pan | zoom\n          reset | advance | back | reel\n  target: .lattice SVG (scale+translate)\n  transition: cubic-bezier(.22,.61,.36,1)\n  default-duration: 600ms"}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Gravity well tab */}
+      {tab === "gravity" && (
+        <div className="space-y-3">
+          <p className="text-[10px] text-gray-600 leading-relaxed">
+            Gravity wells attract nearby nodes toward their center. Nodes within the well radius drift gently inward at ~20fps. Drag the well to reposition the field.
+          </p>
+          <div className="rounded-xl border border-purple-900/20 bg-black/20 p-3 space-y-2">
+            <button
+              onClick={() => onAddNode({ type: "gravity", name: "Gravity Well", gravityRadius: 300 })}
+              className="flex w-full items-center justify-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/8 py-1.5 text-[10px] font-bold text-purple-400 hover:bg-purple-500/15 transition-colors"
+            >
+              <Plus className="h-3 w-3" /> Add gravity well
+            </button>
+          </div>
+          <div className="rounded-xl border border-purple-900/20 bg-black/20 p-3 space-y-1">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600">Physics</p>
+            <p className="font-mono text-[9px] text-gray-600 leading-relaxed">
+              {"F = 0.0012 · (1 - dist/radius)\ndist: node center → well center\nradius: 300px default\npause: while dragging any node"}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SettingsPanel({ daemonStatus, mcpStatus }) {
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -664,12 +921,15 @@ const PANEL_META = {
   bots:      { icon: Cpu,           label: "Bots",       iconColor: "text-emerald-400" },
   workflows: { icon: GitBranch,     label: "Workflows",  iconColor: "text-purple-400"  },
   dag:       { icon: Network,       label: "JsonML DAG", iconColor: "text-amber-400"   },
+  research:  { icon: Search,        label: "Research",   iconColor: "text-teal-400"    },
+  mcp_tools: { icon: Server,        label: "MCP Tools",  iconColor: "text-indigo-400"  },
+  mml_aiml:  { icon: Calculator,    label: "MML / AIML", iconColor: "text-amber-400"   },
   daemon:    { icon: MessageSquare, label: "Daemon",     iconColor: "text-blue-400"    },
   settings:  { icon: Settings,      label: "Settings",   iconColor: "text-gray-400"    },
 };
 
 function PanelContent({ panelId, agents, skills, bots, workflows, loading, daemonStatus, mcpStatus,
-                        onRefresh, onAddNode, onLoadDag, hasNodes, onClose }) {
+                        onRefresh, onAddNode, onLoadDag, hasNodes, onClose }) { // eslint-disable-line no-unused-vars
   const meta = PANEL_META[panelId] || PANEL_META.settings;
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -680,6 +940,9 @@ function PanelContent({ panelId, agents, skills, bots, workflows, loading, daemo
         {panelId === "bots"      && <BotsPanel bots={bots} loading={loading} onRefresh={onRefresh} onAddNode={onAddNode} />}
         {panelId === "workflows" && <WorkflowsPanel workflows={workflows} onAddNode={onAddNode} />}
         {panelId === "dag"       && <DagPanel onLoad={onLoadDag} hasNodes={hasNodes} />}
+        {panelId === "research"  && <ResearchPanel onAddNode={onAddNode} />}
+        {panelId === "mcp_tools" && <McpToolsPanel onAddNode={onAddNode} />}
+        {panelId === "mml_aiml"  && <MmlAimlPanel onAddNode={onAddNode} />}
         {panelId === "daemon"    && <DaemonPanel daemonStatus={daemonStatus} />}
         {panelId === "settings"  && <SettingsPanel daemonStatus={daemonStatus} mcpStatus={mcpStatus} />}
       </div>
@@ -778,13 +1041,16 @@ export default function Canvas() {
 
   const addNode = (item) => {
     setNodes((prev) => [...prev, {
-      id:        `${item.type || "node"}-${Date.now()}`,
-      type:      item.type || "agent",
-      name:      item.name || item.id || "Untitled",
-      phase:     item.phase || "Pop",
-      x:         60 + Math.random() * Math.max(300, (window.innerWidth - 400) * 0.5),
-      y:         60 + Math.random() * Math.max(200, (window.innerHeight - 200) * 0.4),
-      sandboxed: !item.mcp_route && !item.route,
+      id:          `${item.type || "node"}-${Date.now()}`,
+      type:        item.type || "agent",
+      name:        item.name || item.id || "Untitled",
+      phase:       item.phase || "Pop",
+      x:           60 + Math.random() * Math.max(300, (window.innerWidth - 400) * 0.5),
+      y:           60 + Math.random() * Math.max(200, (window.innerHeight - 200) * 0.4),
+      sandboxed:   !item.mcp_route && !item.route,
+      ...(item.meta        && { meta: item.meta }),
+      ...(item.frameIndex  && { frameIndex: item.frameIndex }),
+      ...(item.gravityRadius && { gravityRadius: item.gravityRadius }),
     }]);
   };
 

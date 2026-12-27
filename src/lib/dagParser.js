@@ -1,7 +1,11 @@
-// Parses the JsonML key-grammar JSONL files into canvas nodes + edges.
-// Supports @class, @term, @domain, @category records and all predicate edge types.
+// Parses JsonML key-grammar JSONL files into canvas nodes + edges.
+// Supports @class, @term, @domain, @category, @tool, @aiml records and all predicate edge types.
 
-const PREDICATES = ["@is_a", "@lives_in", "@performs", "@has_attribute", "@causes", "@before", "@precedes"];
+const PREDICATES = [
+  "@is_a", "@lives_in", "@performs", "@has_attribute",
+  "@causes", "@before", "@precedes",
+  "@requires", "@produces", "@related_to",
+];
 
 function parseJSONL(text) {
   return text.trim().split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
@@ -16,11 +20,9 @@ function layoutGeneral(nodes, edges) {
   const terms     = nodes.filter((n) => n.dagType === "term");
   const cats      = nodes.filter((n) => n.dagType === "category");
 
-  // Classes: top row
   const colW = 220;
   classes.forEach((n, i) => { n.x = 60 + i * colW; n.y = 60; });
 
-  // Terms: group by is_a, place below their class
   const byClass = {};
   for (const t of terms) {
     const key = t.meta?.isA || "other";
@@ -36,7 +38,6 @@ function layoutGeneral(nodes, edges) {
   }
   (byClass.other || []).forEach((t, i) => { t.x = 60 + i * colW; t.y = 300; });
 
-  // Categories: below
   cats.forEach((n, i) => { n.x = 60 + i * 300; n.y = 520; });
 }
 
@@ -56,6 +57,37 @@ function layoutPhaseWheel(nodes) {
   if (cls) { cls.x = cx - 96; cls.y = cy - 36; }
 }
 
+function layoutToolGrid(nodes) {
+  const byKind = {};
+  for (const n of nodes) {
+    const k = n.meta?.kind || "other";
+    if (!byKind[k]) byKind[k] = [];
+    byKind[k].push(n);
+  }
+  let col = 0;
+  for (const [, group] of Object.entries(byKind)) {
+    group.forEach((n, i) => { n.x = 60 + col * 220; n.y = 60 + i * 160; });
+    col++;
+  }
+}
+
+function layoutAimlList(nodes) {
+  const byPhase = {};
+  for (const n of nodes) {
+    const p = n.meta?.phase || "other";
+    if (!byPhase[p]) byPhase[p] = [];
+    byPhase[p].push(n);
+  }
+  const phaseOrder = ["Pop", "Wo", "Yax", "Sek", "Chen", "Xul", "other"];
+  let col = 0;
+  for (const p of phaseOrder) {
+    const group = byPhase[p] || [];
+    if (!group.length) continue;
+    group.forEach((n, i) => { n.x = 60 + col * 220; n.y = 60 + i * 140; });
+    col++;
+  }
+}
+
 // --- Parser ---
 
 export function parseGrammarToDAG(text) {
@@ -63,7 +95,7 @@ export function parseGrammarToDAG(text) {
   const nodes = [];
   const edges = [];
   let seq = 0;
-  const idMap = {}; // name → nodeId
+  const idMap = {};
 
   // --- First pass: nodes ---
   for (const line of lines) {
@@ -108,6 +140,39 @@ export function parseGrammarToDAG(text) {
         x: 0, y: 0, sandboxed: false,
         meta: { layer: cat.layer, note: cat.note },
       });
+    } else if (line["@tool"]) {
+      const t = line["@tool"];
+      const id = `mcp-${t.id}-${seq++}`;
+      idMap[t.id] = id;
+      nodes.push({
+        id, type: "mcp", dagType: "tool",
+        name: t.label || t.id,
+        x: 0, y: 0, sandboxed: false,
+        meta: { kind: t.kind, route: t.route, phase: t.phase, input: t.input, output: t.output, note: t.note },
+      });
+    } else if (line["@aiml"]) {
+      const a = line["@aiml"];
+      const id = `aiml-${a.id}-${seq++}`;
+      nodes.push({
+        id, type: "aiml", dagType: "aiml",
+        name: a.pattern,
+        phase: a.phase,
+        x: 0, y: 0, sandboxed: false,
+        meta: { phase: a.phase, template: a.template, ops: a.ops || [], note: a.note },
+      });
+    } else if (line.schema === "knumatic.grammar.example.v1") {
+      const id = `ex-${line.id || seq}-${seq++}`;
+      nodes.push({
+        id, type: "term", dagType: "term",
+        name: line.input || line.id,
+        x: 0, y: 0, sandboxed: false,
+        meta: {
+          isA: line.domain || "example",
+          role: line.tool || line.note?.slice(0, 60),
+          note: line.note,
+          layer: "example",
+        },
+      });
     }
   }
 
@@ -123,7 +188,7 @@ export function parseGrammarToDAG(text) {
         id: `edge-${seq++}`,
         from: fromId,
         to:   toId,
-        label: pred.slice(1),   // strip @
+        label: pred.slice(1),
         weight: e.weight ?? 0.5,
         layer: e.layer,
       });
@@ -132,12 +197,18 @@ export function parseGrammarToDAG(text) {
 
   // --- Layout ---
   const isPhaseGraph = nodes.filter((n) => n.meta?.isA === "PHASE").length >= 4;
+  const isToolGraph  = nodes.some((n) => n.dagType === "tool");
+  const isAimlGraph  = nodes.some((n) => n.dagType === "aiml");
+
   if (isPhaseGraph) {
     layoutPhaseWheel(nodes);
-    // Any non-phase nodes below
     nodes.filter((n) => n.meta?.isA !== "PHASE" && n.name !== "PHASE").forEach((n, i) => {
       if (!n.x) { n.x = 60 + i * 220; n.y = 600; }
     });
+  } else if (isToolGraph) {
+    layoutToolGrid(nodes);
+  } else if (isAimlGraph) {
+    layoutAimlList(nodes);
   } else {
     layoutGeneral(nodes, edges);
   }
@@ -146,8 +217,16 @@ export function parseGrammarToDAG(text) {
 }
 
 export const DAG_GRAMMARS = [
-  { id: "dag-nodes",  label: "Nodes",    file: "/grammar/dag-nodes.jsonl",  desc: "@class taxonomy + @term instances (Alice example)"    },
-  { id: "dag-edges",  label: "Edges",    file: "/grammar/dag-edges.jsonl",  desc: "Predicate triples: @is_a, @performs, @causes, @before" },
-  { id: "dag-graph",  label: "Graph",    file: "/grammar/dag-graph.jsonl",  desc: "@domain declaration + 3 traversal pattern categories"  },
-  { id: "dag-phases", label: "Phases",   file: "/grammar/dag-phases.jsonl", desc: "K'UHUL C6 phase wheel as a queryable graph"            },
+  { id: "dag-nodes",         label: "Nodes",           file: "/grammar/dag-nodes.jsonl",         desc: "@class taxonomy + @term instances (Alice example)"             },
+  { id: "dag-edges",         label: "Edges",           file: "/grammar/dag-edges.jsonl",         desc: "Predicate triples: @is_a, @performs, @causes, @before"          },
+  { id: "dag-graph",         label: "Graph",           file: "/grammar/dag-graph.jsonl",         desc: "@domain declaration + 3 traversal pattern categories"           },
+  { id: "dag-phases",        label: "Phases",          file: "/grammar/dag-phases.jsonl",        desc: "K'UHUL C6 phase wheel as a queryable graph"                     },
+  { id: "math",              label: "Math",            file: "/grammar/math.jsonl",              desc: "Math domain: @class theorem types + @category solve patterns"   },
+  { id: "semantic-manifold", label: "Manifold",        file: "/grammar/semantic-manifold.jsonl", desc: "Semantic manifold: LOCATION/CONCEPT disambiguation grammar"      },
+  { id: "research-loop",     label: "Research Loop",   file: "/grammar/research-loop.jsonl",     desc: "Multi-source research bot: grammar/corpus/gemma3 sources"       },
+  { id: "storyboard",        label: "Storyboard",      file: "/grammar/storyboard.jsonl",        desc: "SVG3D camera directives: cut/pan/zoom/focus/reel + frame types" },
+  { id: "graph-examples",    label: "Graph Examples",  file: "/grammar/graph-examples.jsonl",    desc: "graph.shortest_path / entropy working examples (ex-01..12)"    },
+  { id: "math-examples",     label: "Math Examples",   file: "/grammar/math-examples.jsonl",     desc: "math.parse/evaluate/derive/solve working examples (mt-p-01..)" },
+  { id: "mcp-tools",         label: "MCP Tools",       file: "/grammar/mcp-tools.jsonl",         desc: "@tool nodes: ccc4/vector/scorer/scxq2/gemma MCP API routes"     },
+  { id: "aiml-rules",        label: "AIML Rules",      file: "/grammar/aiml-rules.jsonl",        desc: "@aiml categories from pop/wo/sek/chen/xul phase grammars"       },
 ];
